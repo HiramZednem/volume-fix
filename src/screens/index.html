@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="db">-- dB</div>
+
+  <script src="main.js"></script>
+
+  <script>
+    const { ipcRenderer } = require("electron");
+    ipcRenderer.on("db", (_, val) => {
+      const el = document.getElementById("db");
+      el.textContent ="dB: " + val;
+    });
+  </script>
+</body>
+</html>
