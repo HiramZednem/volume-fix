@@ -1,7 +1,9 @@
 const mic = require("mic");
 const { log10, sqrt } = Math;
 
+let highCount = 0;
 const THRESHOLD_DB = -45; // umbral (ajústalo)
+const REQUIRED_CONSECUTIVE = 3;
 
 const micInstance = mic({
   rate: "44100",
@@ -11,6 +13,8 @@ const micInstance = mic({
 });
 
 const stream = micInstance.getAudioStream();
+
+const notifier = require("node-notifier");
 
 stream.on("data", (data) => {
   // Convertir buffer PCM a amplitudes
@@ -24,9 +28,23 @@ stream.on("data", (data) => {
   const db = 20 * log10(rms / 32768 + 1e-9);
 
   if (db > THRESHOLD_DB) {
-    console.log(`\x1b[41m MUY FUERTE: ${db.toFixed(1)} dB \x1b[0m`);
+      highCount++;
+      console.log("muy fuerte")
+
+      if (highCount >= REQUIRED_CONSECUTIVE) {
+        console.log("🚨 *** ALERTA: HABLAS MUY FUERTE *** 🚨");
+        notifier.notify({
+          title: "Baja la voz",
+          message: `Volumen: ${db.toFixed(1)} dB`,
+          sound: 'Funk',
+        });
+        highCount = 0; // Reiniciar después de alertar
+      }
+      
+    
   } else {
     console.log(`Normal: ${db.toFixed(1)} dB`);
+    highCount = 0;
   }
 });
 
