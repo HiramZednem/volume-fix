@@ -1,54 +1,77 @@
 const mic = require("mic");
+const notifier = require("node-notifier");
 const { log10, sqrt } = Math;
 
 let highCount = 0;
-const THRESHOLD_DB = -45; // umbral (ajústalo)
-const REQUIRED_CONSECUTIVE = 3;
+const THRESHOLD_DB = -45;
+const REQUIRED_CONSECUTIVE = 5;
 
-const micInstance = mic({
-  rate: "44100",
-  channels: "1",
-  debug: false,
-  device: "default",
-});
+let lastLog = 0;
 
-const stream = micInstance.getAudioStream();
+function startMic() {
+  console.log("🎤 Iniciando micro...");
 
-const notifier = require("node-notifier");
+  const micInstance = mic({
+    rate: "44100",
+    channels: "1",
+    debug: false,
+    device: "default",
+    exitOnSilence: 0
+  });
 
-stream.on("data", (data) => {
-  // Convertir buffer PCM a amplitudes
-  let sum = 0;
-  for (let i = 0; i < data.length; i += 2) {
-    const value = data.readInt16LE(i);
-    sum += value * value;
-  }
+  const stream = micInstance.getAudioStream();
 
-  const rms = sqrt(sum / (data.length / 2));
-  const db = 20 * log10(rms / 32768 + 1e-9);
+  stream.on("data", (data) => {
+    if (!data || data.length < 2) return;
 
-  if (db > THRESHOLD_DB) {
+    let sum = 0;
+    let samples = 0;
+
+    for (let i = 0; i < data.length; i += 2) {
+      const value = data.readInt16LE(i);
+      sum += value * value;
+      samples++;
+    }
+
+    const rms = sqrt(sum / samples);
+    const db = 20 * log10(rms / 32768 + 1e-9);
+
+    if (process.send) {
+      process.send({ type: "db", value: db.toFixed(1) });
+    }
+
+    if (Date.now() - lastLog > 300) {
+      console.log(`📢 Nivel: ${db.toFixed(1)} dB`);
+      lastLog = Date.now();
+    }
+
+    if (db > THRESHOLD_DB) {
       highCount++;
-      console.log("muy fuerte")
 
       if (highCount >= REQUIRED_CONSECUTIVE) {
-        console.log("🚨 *** ALERTA: HABLAS MUY FUERTE *** 🚨");
         notifier.notify({
           title: "Baja la voz",
           message: `Volumen: ${db.toFixed(1)} dB`,
-          sound: 'Funk',
+          sound: "Funk"
         });
-        highCount = 0; // Reiniciar después de alertar
+
+        highCount = 0;
       }
-      
-    
-  } else {
-    console.log(`Normal: ${db.toFixed(1)} dB`);
-    highCount = 0;
-  }
-});
+    } else {
+      highCount = 0;
+    }
+  });
 
-stream.on("error", console.error);
+  stream.on("error", (err) => {
+    console.error("❌ Error en el mic:", err.message);
+    setTimeout(startMic, 2000);
+  });
 
-micInstance.start();
-console.log("🎤 Escuchando micrófono...");
+  stream.on("close", () => {
+    setTimeout(startMic, 2000);
+  });
+
+  micInstance.start();
+}
+
+startMic();
