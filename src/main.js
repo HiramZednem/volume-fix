@@ -21,7 +21,7 @@ app.whenReady().then(() => {
 
   win.setPosition(0, 200);
 
-  win.loadFile(path.join(__dirname, "screens", "index.html"));
+  win.loadFile(path.join(__dirname, "screens","counter", "index.html"));
 
   // 👇 Lanzar script del micro como proceso hijo
   const micProcess = fork("./regulador-volumen.js");
